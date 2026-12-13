@@ -4,9 +4,12 @@ import Bun, { $ } from "bun"
 
 const root = resolve(import.meta.dir, "..")
 if (process.argv.length > 2) {
-  throw new Error("Usage: bun run build (builds v20-quiet-profile EFI)")
+  throw new Error("No positional arguments. Use bun run build or bun run build:internal-auto.")
 }
-const output = "build/efi"
+// Preserve the original USB/manual U binary as the default release build.
+// Internal automatic confirmation is explicitly opt-in and separately emitted.
+const internalAutoBoot = process.env.GU_INTERNAL_AUTO_BOOT === "1"
+const output = internalAutoBoot ? "build/efi-internal-auto" : "build/efi"
 const toolOptions = process.env.LLVM_BIN
   ? { PATH: process.env.LLVM_BIN }
   : undefined
@@ -68,6 +71,7 @@ const flags = [
   "-DGC_WINDOWS_HANDOFF",
   "-DGC_PRODUCTION",
   "-DGU_SSD_EXPERIMENT",
+  ...(internalAutoBoot ? ["-DGU_INTERNAL_AUTO_BOOT"] : []),
   "-Wno-unused-parameter",
   "-Wno-unused-function",
   "-I",
@@ -101,4 +105,4 @@ for (const symbol of [
 ]) {
   assert(new RegExp(`\\b${symbol}\\b`).test(map), `Missing required code: ${symbol}`)
 }
-console.log(`Built v22-independent-ss0: ${resolve(root, output, "BOOTX64.EFI")}`)
+console.log(`Built v22-independent-ss0${internalAutoBoot ? "-internal-auto" : "-usb-manual"}: ${resolve(root, output, "BOOTX64.EFI")}`)

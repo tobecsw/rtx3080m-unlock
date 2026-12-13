@@ -869,7 +869,9 @@ const availableSuites: Record<string, () => Promise<void>> = {
   "probe-profile": () => pythonScript("tools/test_probe_profile.py"),
   "external-profile-format": () =>
     pythonScript("tools/test_runtime_profile.py"),
-  pe: () => run([process.execPath, "tools/test_pe.ts"]),
+  pe: async () => {
+    await run([process.execPath, "tools/test_pe.ts"])
+  },
   python: pythonTests,
   "windows-check": windowsCheck,
 }

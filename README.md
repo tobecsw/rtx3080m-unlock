@@ -19,7 +19,7 @@ Same saved benchmark script, 20-iteration median. Current environment: NVIDIA 62
 
 Verifies the board, full PROM hash, assets and cold state; requires a validated independent display GPU and an unbound NVIDIA target; obtains exclusive PCI access; writes `SS0=0x88888888`; preserves SS1; completes one FLR; checks cleanup; starts the existing Windows Boot Manager in the **same boot**.
 
-This port avoids the desktop full-GOP teardown assumption: the independent display remains attached. A physical **U** confirmation is always required. Esc or 30 seconds without confirmation cancels. Cancellation does **not** automatically start Windows.
+This port avoids the desktop full-GOP teardown assumption: the independent display remains attached. The default USB/manual build **always requires a physical U confirmation**. An explicitly opt-in internal-ESP build adds a cancellable five-second automatic confirmation only when the debug marker is absent and the local profile is unchanged; it preserves the original Windows Boot Manager as a manual fallback. This does not make the unlock persistent across power-off. Esc or 30 seconds without confirmation cancels. Cancellation does **not** automatically start Windows.
 
 No VBIOS flashing, power-limit increase or permanent GPU change. Apply again on subsequent boots as needed. A successful board does not establish support for every RTX 30 laptop.
 
@@ -41,6 +41,19 @@ Output: `build/efi/BOOTX64.EFI`. Build checks AMD64 EFI format and zero imports.
 ```text
 b2acc47cf4bd9ca7f5226d0f41003cac272a03ec0fba7b800ba21fee48849911
 ```
+
+## Optional internal EFI auto-boot (tested 2026-11-18)
+
+The original USB/manual binary remains the default and has the same SHA-256 as the verified v22 image. To build the separately opted-in auto image:
+
+```powershell
+bun run build                  # build/efi/BOOTX64.EFI; physical U required
+bun run build:internal-auto    # build/efi-internal-auto/BOOTX64.EFI
+```
+
+**Do not distribute the auto image as a normal unattended USB package**: the countdown is enabled by the build flag and absence of `RTX-UNLOCK/DEBUG.ON`, not by an independent USB-vs-ESP runtime check. Install only as an advanced, individually validated internal ESP entry. First boot with `DEBUG.ON` and physical U; verify same-boot Windows handoff and performance. Only then remove `DEBUG.ON` and make the new EFI entry first, leaving the original Windows Boot Manager selectable for recovery. Preflight failures may stop boot rather than silently chain to Windows.
+
+One ASUS G533QS completed an internal ESP manual boot and an unattended reboot, maintaining FP16 74.40/74.79 and BF16 74.14/74.00 TFLOPS respectively. The 196 MiB ESP retained 80.36 MiB free, and silent mode created no new RUN logs. This is **one-device evidence, not universal compatibility or an endurance test**. See [internal ESP procedure](docs/INTERNAL-ESP-BOOT.md) and [validation record](docs/validation/internal-esp-2026-11-18.md).
 
 ## Dedicated USB workflow
 

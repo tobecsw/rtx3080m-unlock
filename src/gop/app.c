@@ -254,9 +254,32 @@ static EFI_STATUS Target(GC_CONTEXT *c) {
 #ifndef GC_TREE_ONLY
 static EFI_STATUS Approve(VOID) {
 #ifdef GC_PRODUCTION
+#if defined(GU_INTERNAL_AUTO_BOOT) && defined(GU_SSD_EXPERIMENT)
+  /* Preserve the manual U gate whenever DEBUG.ON is present or the board
+     profile has changed. Automatic use is explicit, gated and cancellable. */
+  if (Quiet
+#ifdef GU_AUTO_PROFILE
+      && !ProfileChanged
+#endif
+  ) {
+    if (!Table->ConIn || !Table->ConIn->ReadKeyStroke) return EFI_UNSUPPORTED;
+    EFI_STATUS input = Table->ConIn->Reset(Table->ConIn, FALSE);
+    if (EFI_ERROR(input)) return input;
+    input = Say(L"Verified RTX 3080M: auto unlock in 5 seconds. Press any key to cancel.\r\n");
+    if (EFI_ERROR(input)) return input;
+    for (UINTN i = 0; i < 50; i++) {
+      EFI_INPUT_KEY key;
+      input = Table->ConIn->ReadKeyStroke(Table->ConIn, &key);
+      if (input == EFI_SUCCESS) return EFI_ABORTED;
+      if (input != EFI_NOT_READY) return input;
+      Table->BootServices->Stall(100000);
+    }
+    return Say(L"Countdown finished; starting one verified transaction.\r\n");
+  }
+#endif
   if (Quiet
 #ifdef GU_INDEPENDENT_DISPLAY
-      && FALSE /* This experimental build always requires the physical U gate. */
+      && FALSE /* Manual U required outside explicit internal auto-boot mode. */
 #endif
 #ifdef GU_AUTO_PROFILE
       && !ProfileChanged
@@ -530,7 +553,9 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *table) {
 #ifdef GC_PRODUCTION
   manual = !Quiet;
 #ifdef GU_INDEPENDENT_DISPLAY
+#ifndef GU_INTERNAL_AUTO_BOOT
   manual = TRUE;
+#endif
 #endif
 #ifdef GU_AUTO_PROFILE
   manual = manual || ProfileChanged;

@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "build": "bun tools/build.ts",
+    "build:internal-auto": "GU_INTERNAL_AUTO_BOOT=1 bun tools/build.ts",
     "build:zip": "bun tools/build-zip.ts",
     "build:firmware-exe": "bun build --compile --target=bun-windows-x64 tools/firmware/exe.ts --outfile build/firmware-assets.exe",
     "test": "bun tools/test.ts",
