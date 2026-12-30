@@ -47,6 +47,45 @@ Output: `build/simulation/*.log`. Logs, captures and binaries remain ignored by 
 - `bun check ./tools`: passed all 15 TypeScript files after correcting the pre-existing `pe` test callback return type.
 - `bun run format:c:check` was not available on this ROG environment (requires clang-format 19+); this is **not** a formatting pass. The full inherited C host suite is not claimed to pass in this environment. These results do not replace hardware tests.
 
+## Optional checks after Windows starts
+
+Run either check from the repository root. Both write JSON to standard output.
+Neither requires an EFI image, a local profile or administrator privileges.
+
+### Active display paths
+
+```powershell
+.\tools\read_display_routes.ps1
+```
+
+Run in a local Windows desktop session with Windows PowerShell 5.1 or PowerShell 7.
+The script queries [active Windows display paths](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-querydisplayconfig)
+and returns one array entry per path. Source and target PCI IDs use `vendor:device`
+(`null` for an unrecognized adapter). The other fields are the Windows
+[output technology code](https://learn.microsoft.com/en-us/windows/win32/api/wingdi/ne-wingdi-displayconfig_video_output_technology),
+refresh rate in Hz (`null` if the denominator is zero) and target availability.
+Device paths and monitor identifiers are omitted.
+
+An empty array means no active paths were returned. An API error stops the script.
+The output describes the current desktop. It cannot establish which adapter owned
+the display before Windows started or which GPU rendered a given application.
+
+### Small CUDA matrix checks
+
+```powershell
+python tools/check_numerics.py
+```
+
+Use a CUDA-enabled PyTorch environment with BF16 support. The script compares
+64 × 64 and 128 × 128 integer-input products in FP32, FP16 and BF16 on the default
+CUDA device with a CPU FP64 reference. Seed 3080 fixes the inputs within a given
+PyTorch environment. Only finite results with zero absolute error pass.
+
+Exit codes are 0 for six passes, 1 for a mismatch and 2 for an incomplete run
+(diagnostic on stderr). A non-finite error appears as `null` and fails the case.
+These checks do not measure throughput or establish long-term stability.
+For timing, use [the GEMM benchmark](benchmarks/gemm_bench.py) separately.
+
 ## Other inherited tests
 
 `bun run test` retains the upstream suites and requires a complete host C development environment plus Python on PATH. Some desktop-only expectations describe the original dual-selector/GOP design and require adaptation before being treated as coverage of this SS0-only port. The commands above are the supported local simulation route for this publication.
